@@ -96,7 +96,7 @@ async function loadApp(user) {
 
 function renderShell() {
   const nav = [["dashboard", "لوحة التحكم", "dashboard"], ["cameras", "الكاميرات", "camera"]];
-  if (isAdmin()) nav.push(["staff", "موظفو البصمة", "fingerprint"], ["lists", "حسابات النظام", "list"], ["users", "المستخدمون", "users"]);
+  if (isAdmin()) nav.push(["staff", "موظفو البصمة", "fingerprint"], ["lists", "حسابات النظام", "list"], ["network", "الحاسبات والشبكة", "network"], ["users", "المستخدمون", "users"]);
   const links = (cls) => nav.map(([id, label, ic]) =>
     `<a href="#/${id}" class="${cls}" data-nav="${id}">${icon(ic, 22)}<span>${label}</span></a>`).join("");
   app().innerHTML = `
@@ -127,15 +127,16 @@ function renderShell() {
 function route() {
   if (!state.profile) return;
   let v = location.hash.replace(/^#\//, "") || "dashboard";
-  if (!["dashboard", "cameras", "users", "staff", "lists"].includes(v) || ((v === "users" || v === "staff" || v === "lists") && !isAdmin())) v = "dashboard";
+  if (!["dashboard", "cameras", "users", "staff", "lists", "network"].includes(v) || ((v === "users" || v === "staff" || v === "lists" || v === "network") && !isAdmin())) v = "dashboard";
   state.view = v;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === v));
-  const titles = { dashboard: "لوحة التحكم", cameras: "الكاميرات", users: "إدارة المستخدمين", staff: "موظفو البصمة", lists: "حسابات النظام" };
+  const titles = { dashboard: "لوحة التحكم", cameras: "الكاميرات", users: "إدارة المستخدمين", staff: "موظفو البصمة", lists: "حسابات النظام", network: "الحاسبات والشبكة" };
   $("#page-title").textContent = titles[v];
   if (v === "dashboard") renderDashboard();
   else if (v === "cameras") renderCameras();
   else if (v === "staff") renderStaffView();
-  else if (v === "lists") renderListsView();
+  else if (v === "lists") renderListsView("sys");
+  else if (v === "network") renderListsView("net");
   else renderUsers();
   window.scrollTo(0, 0);
 }

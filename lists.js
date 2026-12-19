@@ -10,18 +10,31 @@ const PAGE_SIZE = 50;
 
 // تعريف القوائم: k = اسم الحقل، l = عنوان العمود، alt = عناوين بديلة عند الاستيراد، key = حقل المطابقة، filter = حقل الفلترة
 const LISTS = {
-  doctors: { title: "الأطباء", ic: "users", key: "username", filter: "speciality", filterLabel: "كل التخصصات", search: ["name_ar", "name_en", "username", "speciality"],
+  doctors: { page: "sys", title: "الأطباء", ic: "users", key: "username", filter: "speciality", filterLabel: "كل التخصصات", search: ["name_ar", "name_en", "username", "speciality"],
     cols: [{ k: "num", l: "ت", alt: ["NUM"], ltr: 1 }, { k: "name_ar", l: "الاسم عربي", alt: ["الاسم"], main: 1 }, { k: "name_en", l: "الاسم بالإنجليزية", alt: ["FullName"], ltr: 1 }, { k: "username", l: "اسم المستخدم", alt: ["User", "username"], ltr: 1 }, { k: "group", l: "المجموعة", alt: ["Groups", "group"], ltr: 1 }, { k: "speciality", l: "التخصص", alt: ["Speciality"] }, { k: "active", l: "الحالة", alt: ["active/off", "active"], badge: 1 }] },
-  accounts: { title: "حسابات الموظفين", ic: "shield", key: "username", filter: "section", filterLabel: "كل الأقسام", search: ["name", "username", "group", "note", "section"],
+  accounts: { page: "sys", title: "حسابات الموظفين", ic: "shield", key: "username", filter: "section", filterLabel: "كل الأقسام", search: ["name", "username", "group", "note", "section"],
     cols: [{ k: "section", l: "القسم", alt: ["section"] }, { k: "name", l: "الاسم", alt: ["name"], main: 1 }, { k: "username", l: "اسم المستخدم", alt: ["username", "User"], ltr: 1 }, { k: "group", l: "المجموعة", alt: ["group"], ltr: 1 }, { k: "note", l: "ملاحظة", alt: ["note", "ملاحظات"] }] },
-  nurses: { title: "التمريض", ic: "fingerprint", key: "code", filter: null, search: ["name", "code"],
+  nurses: { page: "sys", title: "التمريض", ic: "fingerprint", key: "code", filter: null, search: ["name", "code"],
     cols: [{ k: "num", l: "ت", alt: ["ت"], ltr: 1 }, { k: "code", l: "رمز مقدم الخدمة", alt: ["رمز مقدم الخدمة", "code"], ltr: 1 }, { k: "name", l: "اسم مقدم الخدمة", alt: ["اسم مقدم الخدمة", "name"], main: 1 }] },
-  providers: { title: "مقدمو الخدمة", ic: "server", key: "seq", filter: "type", filterLabel: "كل الأنواع", search: ["name", "nickname", "code", "type"],
+  providers: { page: "sys", title: "مقدمو الخدمة", ic: "server", key: "seq", filter: "type", filterLabel: "كل الأنواع", search: ["name", "nickname", "code", "type"],
     cols: [{ k: "seq", l: "#", alt: ["#"], ltr: 1 }, { k: "code", l: "بروفايدر كود", alt: ["بروفايدر كود", "code"], ltr: 1 }, { k: "name", l: "اسم البروفايدر", alt: ["اسم البروفايدر"], main: 1 }, { k: "nickname", l: "النكنيم", alt: ["النكنيم"] }, { k: "type", l: "نوع البروفايدر", alt: ["نوع البروفايدر", "type"] }] },
+  pcs: { page: "net", title: "حاسبات الشركة", ic: "camera", key: "ip", filter: "system", filterLabel: "كل الأنظمة", search: ["location", "name", "serial", "ip", "system", "socket", "note"],
+    cols: [{ k: "no", l: "ت", alt: ["Name", "no"], ltr: 1 }, { k: "kind", l: "النوع", alt: ["kind"] }, { k: "location", l: "الموقع", alt: ["Location"], main: 1 }, { k: "ip", l: "IP", alt: ["ip"], ltr: 1 }, { k: "serial", l: "Serial Number", alt: ["Serial Number", "serial"], ltr: 1 }, { k: "system", l: "النظام", alt: ["page", "system"], ltr: 1 }, { k: "socket", l: "Socket No.", alt: ["Socket No.", "socket"], ltr: 1 }, { k: "name", l: "اسم الجهاز", alt: ["name"], ltr: 1 }, { k: "gw", l: "GW", alt: ["GW"], ltr: 1, hide: 1 }, { k: "dns1", l: "DNS1", alt: ["DNS1"], ltr: 1, hide: 1 }, { k: "dns2", l: "DNS2", alt: ["DNS2"], ltr: 1, hide: 1 }, { k: "status", l: "الحالة", alt: ["status", "منصوبة"], badge: 1 }, { k: "note", l: "ملاحظة", alt: ["note"], hide: 1 }] },
+  gov_pcs: { page: "net", title: "حاسبات حكومي", ic: "users", key: "ip_new", filter: null, search: ["name", "ip_old", "ip_new", "mac"],
+    cols: [{ k: "num", l: "num", alt: ["num"], ltr: 1 }, { k: "name", l: "الاسم", alt: ["name"], main: 1 }, { k: "ip_new", l: "IP الجديد", alt: ["ip-new", "ip_new"], ltr: 1 }, { k: "ip_old", l: "IP القديم", alt: ["ip-old", "ip_old"], ltr: 1 }, { k: "mac", l: "MAC", alt: ["mac"], ltr: 1 }] },
+  ips: { page: "net", title: "عناوين IP", ic: "network", key: "ip", filter: "status", filterLabel: "كل الحالات", search: ["ip", "device", "pc_label", "kind"],
+    cols: [{ k: "ip", l: "IP", alt: ["ip used in device", "ip"], ltr: 1, main: 1 }, { k: "device", l: "الجهاز / الموقع", alt: ["type device", "device"] }, { k: "pc_label", l: "PC", alt: ["pc_label"], ltr: 1 }, { k: "kind", l: "النوع", alt: ["kind"] }, { k: "status", l: "الحالة", alt: ["status"], badge: 1 }] },
+  servers: { page: "net", title: "السيرفرات", ic: "server", key: "name", filter: "section", filterLabel: "كل الأقسام", search: ["name", "ip", "type", "section", "note"],
+    cols: [{ k: "section", l: "القسم", alt: ["section"] }, { k: "name", l: "الاسم", alt: ["NAME", "name"], main: 1, ltr: 1 }, { k: "ip", l: "IP", alt: ["ip"], ltr: 1 }, { k: "type", l: "النوع", alt: ["type"] }, { k: "note", l: "ملاحظة", alt: ["note"] }] },
+  labdev: { page: "net", title: "أجهزة المختبر والسونار", ic: "history", key: "ip", filter: "dept", filterLabel: "كل الأقسام", search: ["dept", "device", "detail", "system", "ip"],
+    cols: [{ k: "dept", l: "القسم", alt: ["dept"] }, { k: "device", l: "الجهاز", alt: ["device"], main: 1, ltr: 1 }, { k: "ip", l: "IP", alt: ["ip"], ltr: 1 }, { k: "detail", l: "تفاصيل", alt: ["detail"] }, { k: "system", l: "النظام", alt: ["system"], ltr: 1 }] },
+  fpdev: { page: "net", title: "أجهزة البصمة", ic: "fingerprint", key: "ip", filter: null, search: ["name", "ip", "note"],
+    cols: [{ k: "name", l: "الاسم", alt: ["name"], main: 1, ltr: 1 }, { k: "ip", l: "IP", alt: ["ip"], ltr: 1 }, { k: "note", l: "ملاحظة", alt: ["note"] }] },
 };
 const IGNORED_HEADERS = ["password", "pass", "passwd", "كلمةالمرور", "الباسورد"];
 
-const ls = { tab: "doctors", data: {}, q: "", f: "", sort: { key: null, dir: 1 }, page: 1, plan: null };
+const DEFAULT_TAB = { sys: "doctors", net: "pcs" };
+const ls = { page: "sys", tab: "doctors", data: {}, q: "", f: "", sort: { key: null, dir: 1 }, pg: 1, plan: null };
 const cur = () => LISTS[ls.tab];
 const rowsOf = () => ls.data[ls.tab] || [];
 
@@ -49,9 +62,10 @@ async function ensureLoaded(tab) {
   ls.data[tab] = await Lists.all(tab);
 }
 
-const tabsHtml = () => `<div class="tabs" role="tablist">${Object.entries(LISTS).map(([k, d]) => `<button class="tab ${k === ls.tab ? "active" : ""}" role="tab" data-action="ls-tab" data-tab="${k}">${icon(d.ic, 18)}${d.title}${ls.data[k] ? `<span class="tab-n">${ls.data[k].length}</span>` : ""}</button>`).join("")}</div>`;
+const tabsHtml = () => `<div class="tabs" role="tablist">${Object.entries(LISTS).filter(([, d]) => d.page === ls.page).map(([k, d]) => `<button class="tab ${k === ls.tab ? "active" : ""}" role="tab" data-action="ls-tab" data-tab="${k}">${icon(d.ic, 18)}${d.title}${ls.data[k] ? `<span class="tab-n">${ls.data[k].length}</span>` : ""}</button>`).join("")}</div>`;
 
-export async function renderListsView() {
+export async function renderListsView(page = "sys") {
+  if (ls.page !== page || cur().page !== page) { ls.page = page; ls.tab = DEFAULT_TAB[page]; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.pg = 1; }
   const view = $("#view");
   view.innerHTML = `${tabsHtml()}<div id="ls-body"><p class="muted">جارٍ التحميل…</p></div>`;
   try { await ensureLoaded(ls.tab); }
@@ -69,7 +83,7 @@ export async function renderListsView() {
       <button class="btn" data-action="ls-export">${icon("download", 18)}تصدير Excel</button>
       <button class="btn primary" data-action="ls-add">${icon("plus", 18)}إضافة</button>
     </div>
-    <p class="muted small sec-note">${icon("shield", 16)} لا تُخزَّن كلمات المرور في هذه الصفحة. الصفحة للمدير فقط.</p>
+    <p class="muted small sec-note">${icon("shield", 16)} ${ls.page === "sys" ? "لا تُخزَّن كلمات المرور في هذه الصفحة. " : ""}الصفحة للمدير فقط.</p>
     <div id="ls-table"></div>`;
   refreshTable();
 }
@@ -85,15 +99,16 @@ function filtered() {
 function refreshTable() {
   const area = $("#ls-table"); if (!area) return;
   const d = cur(), list = filtered(), total = rowsOf().length;
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE)); if (ls.page > pages) ls.page = pages;
-  const rows = list.slice((ls.page - 1) * PAGE_SIZE, ls.page * PAGE_SIZE);
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE)); if (ls.pg > pages) ls.pg = pages;
+  const rows = list.slice((ls.pg - 1) * PAGE_SIZE, ls.pg * PAGE_SIZE);
+  const vcols = d.cols.filter((c) => !c.hide);
   const th = (c) => `<th class="sortable ${ls.sort.key === c.k ? "sorted" : ""}" data-action="ls-sort" data-key="${c.k}">${c.l}<span class="arrow">${ls.sort.key === c.k ? (ls.sort.dir > 0 ? "▲" : "▼") : ""}</span></th>`;
-  const cell = (c, v) => !v ? '<span class="muted">—</span>' : c.badge ? `<span class="badge ${String(v).toLowerCase() === "active" ? "s-ok" : "s-off"}">${esc(v)}</span>` : c.ltr ? `<span class="ltr">${esc(v)}</span>` : `<bdi>${esc(v)}</bdi>`;
+  const cell = (c, v) => !v ? '<span class="muted">—</span>' : c.badge ? `<span class="badge ${["active", "منصوب", "مستخدم"].includes(String(v).toLowerCase()) ? "s-ok" : String(v) === "متاح" ? "s-unk" : "s-off"}">${esc(v)}</span>` : c.ltr ? `<span class="ltr">${esc(v)}</span>` : `<bdi>${esc(v)}</bdi>`;
   area.innerHTML = `<div class="result-info"><b>${list.length}</b> سجل${list.length !== total ? ` من أصل ${total}` : ""}</div>
-    ${rows.length ? `<div class="table-wrap"><table class="tbl"><thead><tr>${d.cols.map(th).join("")}<th class="actions-col">إجراءات</th></tr></thead>
-      <tbody>${rows.map((x) => `<tr data-action="ls-edit" data-id="${x.id}">${d.cols.map((c) => `<td data-label="${esc(c.l)}" ${c.main ? 'class="name"' : ""} dir="auto">${cell(c, x.data[c.k])}</td>`).join("")}
+    ${rows.length ? `<div class="table-wrap"><table class="tbl"><thead><tr>${vcols.map(th).join("")}<th class="actions-col">إجراءات</th></tr></thead>
+      <tbody>${rows.map((x) => `<tr data-action="ls-edit" data-id="${x.id}">${vcols.map((c) => `<td data-label="${esc(c.l)}" ${c.main ? 'class="name"' : ""} dir="auto">${cell(c, x.data[c.k])}</td>`).join("")}
         <td data-label="إجراءات" class="actions-col"><button class="icon-btn" data-action="ls-edit" data-id="${x.id}" title="تعديل">${icon("edit", 18)}</button><button class="icon-btn danger" data-action="ls-del" data-id="${x.id}" title="حذف">${icon("trash", 18)}</button></td></tr>`).join("")}</tbody></table></div>
-      ${pages > 1 ? `<div class="pager"><button class="btn" data-action="ls-page" data-p="${ls.page - 1}" ${ls.page <= 1 ? "disabled" : ""}>السابق</button><span>صفحة ${ls.page} من ${pages}</span><button class="btn" data-action="ls-page" data-p="${ls.page + 1}" ${ls.page >= pages ? "disabled" : ""}>التالي</button></div>` : ""}`
+      ${pages > 1 ? `<div class="pager"><button class="btn" data-action="ls-page" data-p="${ls.pg - 1}" ${ls.pg <= 1 ? "disabled" : ""}>السابق</button><span>صفحة ${ls.pg} من ${pages}</span><button class="btn" data-action="ls-page" data-p="${ls.pg + 1}" ${ls.pg >= pages ? "disabled" : ""}>التالي</button></div>` : ""}`
       : `<div class="empty">${icon("search", 40)}<p>لا توجد سجلات${total ? " مطابقة" : " بعد"}.</p></div>`}`;
 }
 
@@ -114,7 +129,7 @@ async function saveForm(form) {
   await guard(async () => {
     if (id) { const s = await Lists.update(id, { data }); ls.data[ls.tab] = rowsOf().map((r) => (r.id === id ? s : r)); }
     else { const idx = Math.max(0, ...rowsOf().map((r) => r.sort_index)) + 1; ls.data[ls.tab].push(await Lists.create({ list_key: ls.tab, sort_index: idx, data })); }
-    closeModal(); toast(id ? "تم حفظ التعديلات" : "تمت الإضافة"); renderListsView();
+    closeModal(); toast(id ? "تم حفظ التعديلات" : "تمت الإضافة"); renderListsView(ls.page);
   }, form.querySelector("[type=submit]"));
 }
 
@@ -170,7 +185,7 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-action^='ls-']"); if (!t) return;
   const a = t.dataset.action, id = t.dataset.id;
   switch (a) {
-    case "ls-tab": ls.tab = t.dataset.tab; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.page = 1; renderListsView(); break;
+    case "ls-tab": ls.tab = t.dataset.tab; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.pg = 1; renderListsView(ls.page); break;
     case "ls-edit": openForm(id); break;
     case "ls-add": openForm(); break;
     case "ls-del": {
@@ -179,10 +194,10 @@ document.addEventListener("click", async (e) => {
       openModal(`${head("تأكيد الحذف", "trash")}<div class="modal-body"><p>سيتم حذف <b dir="auto">${esc(name)}</b> نهائياً.</p></div><div class="modal-foot"><button class="btn danger" data-action="ls-del-ok" data-id="${id}">${icon("trash", 18)}حذف نهائي</button><button class="btn" data-action="close">إلغاء</button></div>`);
       break;
     }
-    case "ls-del-ok": await guard(async () => { await Lists.remove(id); ls.data[ls.tab] = rowsOf().filter((r) => r.id !== id); closeModal(); toast("تم الحذف"); renderListsView(); }, t); break;
+    case "ls-del-ok": await guard(async () => { await Lists.remove(id); ls.data[ls.tab] = rowsOf().filter((r) => r.id !== id); closeModal(); toast("تم الحذف"); renderListsView(ls.page); }, t); break;
     case "ls-sort": ls.sort = { key: t.dataset.key, dir: ls.sort.key === t.dataset.key ? -ls.sort.dir : 1 }; refreshTable(); break;
-    case "ls-page": ls.page = +t.dataset.p; refreshTable(); break;
-    case "ls-reset": ls.q = ""; ls.f = ""; ls.page = 1; renderListsView(); break;
+    case "ls-page": ls.pg = +t.dataset.p; refreshTable(); break;
+    case "ls-reset": ls.q = ""; ls.f = ""; ls.pg = 1; renderListsView(ls.page); break;
     case "ls-export": exportXlsx(); break;
     case "ls-import": openImport(); break;
     case "ls-apply": {
@@ -191,16 +206,16 @@ document.addEventListener("click", async (e) => {
         if (p.inserts.length) await Lists.insertMany(p.inserts);
         if (p.updates.length) await Lists.upsertMany(p.updates);
         ls.data[ls.tab] = await Lists.all(ls.tab); ls.plan = null; closeModal();
-        toast(`تم الاستيراد: ${p.inserts.length} جديد، ${p.updates.length} محدّث`); renderListsView();
+        toast(`تم الاستيراد: ${p.inserts.length} جديد، ${p.updates.length} محدّث`); renderListsView(ls.page);
       }, t); break;
     }
   }
 });
 let timer;
-document.addEventListener("input", (e) => { if (e.target.id === "ls-q") { clearTimeout(timer); timer = setTimeout(() => { ls.q = e.target.value; ls.page = 1; refreshTable(); }, 150); } });
+document.addEventListener("input", (e) => { if (e.target.id === "ls-q") { clearTimeout(timer); timer = setTimeout(() => { ls.q = e.target.value; ls.pg = 1; refreshTable(); }, 150); } });
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.id === "ls-f") { ls.f = t.value; ls.page = 1; refreshTable(); }
+  if (t.id === "ls-f") { ls.f = t.value; ls.pg = 1; refreshTable(); }
   else if (t.id === "ls-file" && t.files[0]) readFile(t.files[0]);
 });
 document.addEventListener("submit", (e) => { if (e.target.id === "ls-form") { e.preventDefault(); saveForm(e.target); } });
