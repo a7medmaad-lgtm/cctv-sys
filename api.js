@@ -93,3 +93,22 @@ export const Staff = {
       .eq("staff_id", id).order("at", { ascending: false }).limit(30));
   },
 };
+
+// قوائم «حسابات النظام» (المدير فقط في قاعدة البيانات)
+export const Lists = {
+  async all(key) {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const data = check(await sb.from("hospital_lists").select("id,list_key,sort_index,data,updated_at")
+        .eq("list_key", key).order("sort_index").range(from, from + 999));
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  },
+  async create(row) { return check(await sb.from("hospital_lists").insert(row).select("id,list_key,sort_index,data,updated_at").single()); },
+  async update(id, patch) { return check(await sb.from("hospital_lists").update(patch).eq("id", id).select("id,list_key,sort_index,data,updated_at").single()); },
+  async remove(id) { check(await sb.from("hospital_lists").delete().eq("id", id)); },
+  async insertMany(rows) { for (let i = 0; i < rows.length; i += 100) check(await sb.from("hospital_lists").insert(rows.slice(i, i + 100))); },
+  async upsertMany(rows) { for (let i = 0; i < rows.length; i += 100) check(await sb.from("hospital_lists").upsert(rows.slice(i, i + 100), { onConflict: "id" })); },
+};

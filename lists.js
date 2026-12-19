@@ -1,0 +1,208 @@
+// صفحة «حسابات النظام» (للمدير فقط): أربع قوائم، كل قائمة في تبويب. لا تُخزَّن كلمات المرور.
+import { icon } from "./icons.js";
+import { Lists } from "./api.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const collator = new Intl.Collator("ar", { numeric: true, sensitivity: "base" });
+const nz = (v) => String(v ?? "").toLowerCase().replace(/[\s_\-:/().]+/g, "");
+const PAGE_SIZE = 50;
+
+// تعريف القوائم: k = اسم الحقل، l = عنوان العمود، alt = عناوين بديلة عند الاستيراد، key = حقل المطابقة، filter = حقل الفلترة
+const LISTS = {
+  doctors: { title: "الأطباء", ic: "users", key: "username", filter: "speciality", filterLabel: "كل التخصصات", search: ["name_ar", "name_en", "username", "speciality"],
+    cols: [{ k: "num", l: "ت", alt: ["NUM"], ltr: 1 }, { k: "name_ar", l: "الاسم عربي", alt: ["الاسم"], main: 1 }, { k: "name_en", l: "الاسم بالإنجليزية", alt: ["FullName"], ltr: 1 }, { k: "username", l: "اسم المستخدم", alt: ["User", "username"], ltr: 1 }, { k: "group", l: "المجموعة", alt: ["Groups", "group"], ltr: 1 }, { k: "speciality", l: "التخصص", alt: ["Speciality"] }, { k: "active", l: "الحالة", alt: ["active/off", "active"], badge: 1 }] },
+  accounts: { title: "حسابات الموظفين", ic: "shield", key: "username", filter: "section", filterLabel: "كل الأقسام", search: ["name", "username", "group", "note", "section"],
+    cols: [{ k: "section", l: "القسم", alt: ["section"] }, { k: "name", l: "الاسم", alt: ["name"], main: 1 }, { k: "username", l: "اسم المستخدم", alt: ["username", "User"], ltr: 1 }, { k: "group", l: "المجموعة", alt: ["group"], ltr: 1 }, { k: "note", l: "ملاحظة", alt: ["note", "ملاحظات"] }] },
+  nurses: { title: "التمريض", ic: "fingerprint", key: "code", filter: null, search: ["name", "code"],
+    cols: [{ k: "num", l: "ت", alt: ["ت"], ltr: 1 }, { k: "code", l: "رمز مقدم الخدمة", alt: ["رمز مقدم الخدمة", "code"], ltr: 1 }, { k: "name", l: "اسم مقدم الخدمة", alt: ["اسم مقدم الخدمة", "name"], main: 1 }] },
+  providers: { title: "مقدمو الخدمة", ic: "server", key: "seq", filter: "type", filterLabel: "كل الأنواع", search: ["name", "nickname", "code", "type"],
+    cols: [{ k: "seq", l: "#", alt: ["#"], ltr: 1 }, { k: "code", l: "بروفايدر كود", alt: ["بروفايدر كود", "code"], ltr: 1 }, { k: "name", l: "اسم البروفايدر", alt: ["اسم البروفايدر"], main: 1 }, { k: "nickname", l: "النكنيم", alt: ["النكنيم"] }, { k: "type", l: "نوع البروفايدر", alt: ["نوع البروفايدر", "type"] }] },
+};
+const IGNORED_HEADERS = ["password", "pass", "passwd", "كلمةالمرور", "الباسورد"];
+
+const ls = { tab: "doctors", data: {}, q: "", f: "", sort: { key: null, dir: 1 }, page: 1, plan: null };
+const cur = () => LISTS[ls.tab];
+const rowsOf = () => ls.data[ls.tab] || [];
+
+function toast(msg, type = "ok") {
+  const el = document.createElement("div"); el.className = `toast ${type}`; el.textContent = msg;
+  $("#toasts").appendChild(el); setTimeout(() => el.remove(), type === "error" ? 6000 : 3000);
+}
+function closeModal() { $("#modal")?.remove(); document.body.classList.remove("no-scroll"); }
+function openModal(html, cls = "") {
+  closeModal();
+  const m = document.createElement("div"); m.id = "modal"; m.className = "overlay";
+  m.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  m.addEventListener("mousedown", (e) => { if (e.target === m) closeModal(); });
+  document.body.appendChild(m); document.body.classList.add("no-scroll");
+  const f = m.querySelector("input:not([type=hidden]):not([type=file]),select,textarea"); if (f) f.focus();
+}
+const head = (title, ic) => `<div class="modal-head"><h2>${ic ? icon(ic, 22) : ""}${esc(title)}</h2><button class="icon-btn" data-action="close" aria-label="إغلاق">${icon("x")}</button></div>`;
+async function guard(fn, btn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } catch (e) { console.error(e); toast(e.message || "حدث خطأ", "error"); } finally { if (btn) btn.disabled = false; }
+}
+
+async function ensureLoaded(tab) {
+  if (ls.data[tab]) return;
+  ls.data[tab] = await Lists.all(tab);
+}
+
+const tabsHtml = () => `<div class="tabs" role="tablist">${Object.entries(LISTS).map(([k, d]) => `<button class="tab ${k === ls.tab ? "active" : ""}" role="tab" data-action="ls-tab" data-tab="${k}">${icon(d.ic, 18)}${d.title}${ls.data[k] ? `<span class="tab-n">${ls.data[k].length}</span>` : ""}</button>`).join("")}</div>`;
+
+export async function renderListsView() {
+  const view = $("#view");
+  view.innerHTML = `${tabsHtml()}<div id="ls-body"><p class="muted">جارٍ التحميل…</p></div>`;
+  try { await ensureLoaded(ls.tab); }
+  catch (e) { console.error(e); $("#ls-body").innerHTML = `<div class="alert error">تعذّر تحميل البيانات: ${esc(e.message)}<br>تأكد أنك نفّذتَ ملف lists.sql في Supabase.</div>`; return; }
+  view.innerHTML = `${tabsHtml()}<div id="ls-body"></div>`;
+  const d = cur(), r = rowsOf();
+  const opts = d.filter ? [...new Set(r.map((x) => x.data[d.filter]).filter(Boolean))].sort(collator.compare) : [];
+  $("#ls-body").innerHTML = `
+    <div class="toolbar">
+      <label class="search">${icon("search", 18)}<input id="ls-q" type="search" placeholder="بحث في ${esc(d.title)}…" value="${esc(ls.q)}" autocomplete="off"></label>
+      ${d.filter ? `<select id="ls-f" aria-label="فلتر"><option value="">${d.filterLabel}</option>${opts.map((o) => `<option value="${esc(o)}" ${o === ls.f ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}
+      <button class="btn ghost" data-action="ls-reset">${icon("x", 16)}مسح</button>
+      <span class="spacer"></span>
+      <button class="btn" data-action="ls-import">${icon("upload", 18)}استيراد</button>
+      <button class="btn" data-action="ls-export">${icon("download", 18)}تصدير Excel</button>
+      <button class="btn primary" data-action="ls-add">${icon("plus", 18)}إضافة</button>
+    </div>
+    <p class="muted small sec-note">${icon("shield", 16)} لا تُخزَّن كلمات المرور في هذه الصفحة. الصفحة للمدير فقط.</p>
+    <div id="ls-table"></div>`;
+  refreshTable();
+}
+
+function filtered() {
+  const d = cur(), needle = ls.q.trim().toLowerCase();
+  let list = rowsOf().filter((x) => (!ls.f || x.data[d.filter] === ls.f) && (!needle || d.search.some((k) => String(x.data[k] ?? "").toLowerCase().includes(needle))));
+  const { key, dir } = ls.sort;
+  list = [...list].sort((a, b) => (key ? collator.compare(String(a.data[key] ?? ""), String(b.data[key] ?? "")) * dir : (a.sort_index - b.sort_index)));
+  return list;
+}
+
+function refreshTable() {
+  const area = $("#ls-table"); if (!area) return;
+  const d = cur(), list = filtered(), total = rowsOf().length;
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE)); if (ls.page > pages) ls.page = pages;
+  const rows = list.slice((ls.page - 1) * PAGE_SIZE, ls.page * PAGE_SIZE);
+  const th = (c) => `<th class="sortable ${ls.sort.key === c.k ? "sorted" : ""}" data-action="ls-sort" data-key="${c.k}">${c.l}<span class="arrow">${ls.sort.key === c.k ? (ls.sort.dir > 0 ? "▲" : "▼") : ""}</span></th>`;
+  const cell = (c, v) => !v ? '<span class="muted">—</span>' : c.badge ? `<span class="badge ${String(v).toLowerCase() === "active" ? "s-ok" : "s-off"}">${esc(v)}</span>` : c.ltr ? `<span class="ltr">${esc(v)}</span>` : `<bdi>${esc(v)}</bdi>`;
+  area.innerHTML = `<div class="result-info"><b>${list.length}</b> سجل${list.length !== total ? ` من أصل ${total}` : ""}</div>
+    ${rows.length ? `<div class="table-wrap"><table class="tbl"><thead><tr>${d.cols.map(th).join("")}<th class="actions-col">إجراءات</th></tr></thead>
+      <tbody>${rows.map((x) => `<tr data-action="ls-edit" data-id="${x.id}">${d.cols.map((c) => `<td data-label="${esc(c.l)}" ${c.main ? 'class="name"' : ""} dir="auto">${cell(c, x.data[c.k])}</td>`).join("")}
+        <td data-label="إجراءات" class="actions-col"><button class="icon-btn" data-action="ls-edit" data-id="${x.id}" title="تعديل">${icon("edit", 18)}</button><button class="icon-btn danger" data-action="ls-del" data-id="${x.id}" title="حذف">${icon("trash", 18)}</button></td></tr>`).join("")}</tbody></table></div>
+      ${pages > 1 ? `<div class="pager"><button class="btn" data-action="ls-page" data-p="${ls.page - 1}" ${ls.page <= 1 ? "disabled" : ""}>السابق</button><span>صفحة ${ls.page} من ${pages}</span><button class="btn" data-action="ls-page" data-p="${ls.page + 1}" ${ls.page >= pages ? "disabled" : ""}>التالي</button></div>` : ""}`
+      : `<div class="empty">${icon("search", 40)}<p>لا توجد سجلات${total ? " مطابقة" : " بعد"}.</p></div>`}`;
+}
+
+function openForm(id) {
+  const d = cur(), x = id ? rowsOf().find((r) => r.id === id) : { data: {} };
+  openModal(`${head(id ? `تعديل — ${d.title}` : `إضافة — ${d.title}`, id ? "edit" : "plus")}
+    <form id="ls-form" data-id="${id || ""}"><div class="modal-body form-grid">
+      ${d.cols.map((c) => `<label class="field"><span>${esc(c.l)}</span><input name="${c.k}" value="${esc(x.data[c.k] ?? "")}" dir="auto" ${c.main ? "required" : ""}></label>`).join("")}
+      <div id="ls-err" class="alert error span2" hidden></div></div>
+      <div class="modal-foot"><button class="btn primary" type="submit">${icon("check", 18)}حفظ</button><button class="btn" type="button" data-action="close">إلغاء</button></div></form>`);
+}
+
+async function saveForm(form) {
+  const d = cur(), id = form.dataset.id, fd = new FormData(form);
+  const data = Object.fromEntries(d.cols.map((c) => [c.k, String(fd.get(c.k) || "").replace(/\s+/g, " ").trim()]));
+  const k = d.key, dup = data[k] && rowsOf().find((r) => r.id !== id && String(r.data[k] ?? "").toLowerCase() === data[k].toLowerCase());
+  if (dup && !confirm(`القيمة «${data[k]}» في حقل «${d.cols.find((c) => c.k === k).l}» موجودة مسبقاً. هل تريد الحفظ رغم التكرار؟`)) return;
+  await guard(async () => {
+    if (id) { const s = await Lists.update(id, { data }); ls.data[ls.tab] = rowsOf().map((r) => (r.id === id ? s : r)); }
+    else { const idx = Math.max(0, ...rowsOf().map((r) => r.sort_index)) + 1; ls.data[ls.tab].push(await Lists.create({ list_key: ls.tab, sort_index: idx, data })); }
+    closeModal(); toast(id ? "تم حفظ التعديلات" : "تمت الإضافة"); renderListsView();
+  }, form.querySelector("[type=submit]"));
+}
+
+/* ---------- Excel ---------- */
+function exportXlsx() {
+  const d = cur(), list = filtered();
+  if (!list.length) return toast("لا توجد بيانات للتصدير", "error");
+  const ws = XLSX.utils.json_to_sheet(list.map((x) => Object.fromEntries(d.cols.map((c) => [c.l, x.data[c.k] ?? ""]))), { header: d.cols.map((c) => c.l) });
+  ws["!cols"] = d.cols.map((c) => ({ wch: c.main ? 30 : 20 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, d.title); wb.Workbook = { Views: [{ RTL: true }] };
+  XLSX.writeFile(wb, `${ls.tab}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+function openImport() {
+  ls.plan = null;
+  openModal(`${head(`استيراد — ${cur().title}`, "upload")}<div class="modal-body">
+    <ul class="small muted"><li>يُطابَق السجل بحقل «${esc(cur().cols.find((c) => c.k === cur().key).l)}»: الموجود يُحدَّث والجديد يُضاف، ولا يُحذف شيء.</li><li>أعمدة كلمات المرور تُتجاهل دائماً.</li></ul>
+    <input type="file" id="ls-file" accept=".xlsx,.xls,.csv"><div id="ls-prev"></div></div>
+    <div class="modal-foot"><button class="btn primary" id="ls-apply" data-action="ls-apply" disabled>${icon("check", 18)}تطبيق</button><button class="btn" data-action="close">إلغاء</button></div>`);
+}
+
+async function readFile(file) {
+  const box = $("#ls-prev"), d = cur();
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false });
+    const hm = new Map(); d.cols.forEach((c) => [c.l, c.k, ...c.alt].forEach((h) => hm.set(nz(h), c.k)));
+    const map = {}, ignored = [];
+    Object.keys(raw[0] || {}).forEach((h) => { if (hm.has(nz(h))) map[h] = hm.get(nz(h)); else ignored.push(h); });
+    const mapped = new Set(Object.values(map));
+    if (!mapped.has(d.key)) { box.innerHTML = `<div class="alert error">لم أجد عمود المطابقة. استخدم ملفاً مصدّراً من هذه الصفحة كقالب.</div>`; return; }
+    const inserts = [], updates = []; let unchanged = 0, skipped = 0, idx = Math.max(0, ...rowsOf().map((r) => r.sort_index));
+    const byKey = new Map(rowsOf().map((r) => [String(r.data[d.key] ?? "").toLowerCase(), r])), seen = new Set();
+    for (const r of raw) {
+      const p = {}; for (const [h, k] of Object.entries(map)) p[k] = String(r[h] ?? "").replace(/\s+/g, " ").trim();
+      const kv = (p[d.key] || "").toLowerCase();
+      if (!kv || seen.has(kv)) { skipped++; continue; } seen.add(kv);
+      const ex = byKey.get(kv);
+      if (ex) { const merged = { ...ex.data, ...p }; if (d.cols.every((c) => (ex.data[c.k] ?? "") === (merged[c.k] ?? ""))) unchanged++; else updates.push({ id: ex.id, list_key: ls.tab, sort_index: ex.sort_index, data: merged }); }
+      else inserts.push({ list_key: ls.tab, sort_index: ++idx, data: Object.fromEntries(d.cols.map((c) => [c.k, p[c.k] ?? ""])) });
+    }
+    ls.plan = { inserts, updates };
+    const pw = ignored.filter((h) => IGNORED_HEADERS.includes(nz(h)));
+    box.innerHTML = `<div class="import-stats"><div><b>${inserts.length}</b> جديد</div><div><b>${updates.length}</b> تحديث</div><div><b>${unchanged}</b> بدون تغيير</div><div><b>${skipped}</b> مُهمل (بلا مفتاح/مكرر)</div></div>
+      ${pw.length ? `<div class="alert warn">تم تجاهل عمود كلمات المرور: ${esc(pw.join("، "))}</div>` : ""}
+      ${ignored.length - pw.length ? `<p class="muted small">أعمدة غير معروفة (تجاهل): ${esc(ignored.filter((h) => !pw.includes(h)).join("، "))}</p>` : ""}`;
+    $("#ls-apply").disabled = !(inserts.length || updates.length);
+  } catch (e) { console.error(e); box.innerHTML = `<div class="alert error">تعذّرت قراءة الملف.</div>`; }
+}
+
+/* ---------- الأحداث ---------- */
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-action^='ls-']"); if (!t) return;
+  const a = t.dataset.action, id = t.dataset.id;
+  switch (a) {
+    case "ls-tab": ls.tab = t.dataset.tab; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.page = 1; renderListsView(); break;
+    case "ls-edit": openForm(id); break;
+    case "ls-add": openForm(); break;
+    case "ls-del": {
+      const x = rowsOf().find((r) => r.id === id); if (!x) break;
+      const name = x.data[cur().cols.find((c) => c.main).k] || "(بدون اسم)";
+      openModal(`${head("تأكيد الحذف", "trash")}<div class="modal-body"><p>سيتم حذف <b dir="auto">${esc(name)}</b> نهائياً.</p></div><div class="modal-foot"><button class="btn danger" data-action="ls-del-ok" data-id="${id}">${icon("trash", 18)}حذف نهائي</button><button class="btn" data-action="close">إلغاء</button></div>`);
+      break;
+    }
+    case "ls-del-ok": await guard(async () => { await Lists.remove(id); ls.data[ls.tab] = rowsOf().filter((r) => r.id !== id); closeModal(); toast("تم الحذف"); renderListsView(); }, t); break;
+    case "ls-sort": ls.sort = { key: t.dataset.key, dir: ls.sort.key === t.dataset.key ? -ls.sort.dir : 1 }; refreshTable(); break;
+    case "ls-page": ls.page = +t.dataset.p; refreshTable(); break;
+    case "ls-reset": ls.q = ""; ls.f = ""; ls.page = 1; renderListsView(); break;
+    case "ls-export": exportXlsx(); break;
+    case "ls-import": openImport(); break;
+    case "ls-apply": {
+      if (!ls.plan) break; const p = ls.plan;
+      await guard(async () => {
+        if (p.inserts.length) await Lists.insertMany(p.inserts);
+        if (p.updates.length) await Lists.upsertMany(p.updates);
+        ls.data[ls.tab] = await Lists.all(ls.tab); ls.plan = null; closeModal();
+        toast(`تم الاستيراد: ${p.inserts.length} جديد، ${p.updates.length} محدّث`); renderListsView();
+      }, t); break;
+    }
+  }
+});
+let timer;
+document.addEventListener("input", (e) => { if (e.target.id === "ls-q") { clearTimeout(timer); timer = setTimeout(() => { ls.q = e.target.value; ls.page = 1; refreshTable(); }, 150); } });
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.id === "ls-f") { ls.f = t.value; ls.page = 1; refreshTable(); }
+  else if (t.id === "ls-file" && t.files[0]) readFile(t.files[0]);
+});
+document.addEventListener("submit", (e) => { if (e.target.id === "ls-form") { e.preventDefault(); saveForm(e.target); } });
+
+export function resetLists() { ls.data = {}; ls.plan = null; }
