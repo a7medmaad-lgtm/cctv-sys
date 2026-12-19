@@ -65,7 +65,7 @@ export const Cameras = {
   },
 };
 
-const SCOLS = "id,sort_index,fp_id,seq_no,name_ar,name_en,start_date,start_date_raw,shift,department,status,is_new,notes,source_row,needs_review,review_reason,created_at,updated_at";
+const SCOLS = "id,sort_index,fp_id,seq_no,name_ar,name_en,start_date,start_date_raw,shift,department,mother_name,phone,job_title,work_location,status,is_new,notes,source_row,needs_review,review_reason,created_at,updated_at";
 
 // موظفو البصمة (صلاحية المدير فقط في قاعدة البيانات)
 export const Staff = {
