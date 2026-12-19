@@ -1,5 +1,5 @@
 import { icon } from "./icons.js";
-import { isConfigured, Auth, Profiles, Cameras } from "./api.js";
+import { isConfigured, Auth, Profiles, Cameras, Staff } from "./api.js";
 import { STATUSES, IPV4, exportCameras, parseImportFile } from "./excel.js";
 import { renderStaffView, resetStaff } from "./staff.js";
 
@@ -150,49 +150,109 @@ function rackGroups() {
   return groups;
 }
 
+const donut = (parts, center, sub) => {
+  const R = 42, C = 2 * Math.PI * R, tot = parts.reduce((a, p) => a + p.v, 0) || 1;
+  let off = 0;
+  const arcs = parts.filter((p) => p.v > 0).map((p) => {
+    const len = (p.v / tot) * C, el = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${p.color}" stroke-width="14" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`;
+    off += len; return el;
+  }).join("");
+  return `<svg class="donut" viewBox="0 0 120 120" role="img"><circle cx="60" cy="60" r="${R}" fill="none" stroke="#eaeef3" stroke-width="14"/>${arcs}
+    <text x="60" y="58" text-anchor="middle" class="donut-n">${center}</text><text x="60" y="76" text-anchor="middle" class="donut-s">${sub}</text></svg>`;
+};
+const topCounts = (rows, key, n = 8) => {
+  const m = new Map();
+  rows.forEach((r) => { const k = (r[key] || "").trim(); if (k) m.set(k, (m.get(k) || 0) + 1); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+};
+const barList = (items, cls = "") => {
+  const mx = Math.max(1, ...items.map((x) => x[1]));
+  return items.length ? items.map(([k, n]) => `<div class="bar-row static ${cls}"><span class="bar-name" dir="auto">${esc(k)}</span><span class="bar-track"><span class="bar-fill ${cls}" style="width:${(n / mx) * 100}%"></span></span><span class="bar-num">${n}</span></div>`).join("") : `<p class="muted">لا توجد بيانات.</p>`;
+};
+const kpi = (ic, label, val, cls = "", extra = "") => `<div class="kpi ${cls}" ${extra}><div class="kpi-ic">${icon(ic, 24)}</div><div class="kpi-val">${val}</div><div class="kpi-label">${label}</div></div>`;
+
 function renderDashboard() {
-  const cams = state.cameras;
-  const total = cams.length;
+  const cams = state.cameras, total = cams.length;
   const by = (s) => cams.filter((c) => c.status === s).length;
   const groups = rackGroups();
   const rackCount = [...groups.values()].reduce((a, m) => a + m.size, 0);
   const withIp = cams.filter((c) => c.ip).length;
   const review = cams.filter((c) => c.needs_review).length;
   const max = Math.max(1, ...[...groups.values()].flatMap((m) => [...m.values()]));
-  const pct = (n) => (total ? (n / total) * 100 : 0);
-
-  const stat = (ic, label, val, cls = "", link = "") =>
-    `<${link ? "button" : "div"} class="stat ${cls}" ${link}><div class="stat-ic">${icon(ic, 26)}</div><div><div class="stat-val">${val}</div><div class="stat-label">${label}</div></div></${link ? "button" : "div"}>`;
+  const COL = { "شغال": "#1f8a5b", "ملغي": "#9aa6b8", "عاطل": "#c43d3d", "غير محدد": "#8fb0e3" };
+  const today = new Date().toLocaleDateString("ar-u-nu-latn", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const first = (state.profile.full_name || state.profile.email || "").split(" ")[0];
 
   $("#view").innerHTML = `
-    <section class="stats">
-      ${stat("camera", "إجمالي الكاميرات", total, "primary")}
-      ${stat("server", "عدد الراكات الفرعية", rackCount)}
-      ${stat("network", "كاميرات لها عنوان IP", withIp)}
-      ${stat("check", "حالة «شغال»", by("شغال"), "ok")}
-      ${stat("alert", "حالة «عاطل»", by("عاطل"), "bad")}
-      ${stat("history", "بيانات تحتاج مراجعة", review, "warn", 'data-action="go-review"')}
+    <section class="hero">
+      <div><h2>مرحباً ${esc(first)}</h2><p>${today} · نظرة عامة على منظومة المراقبة${isAdmin() ? " وسجل البصمة" : ""}</p></div>
+      <div class="hero-actions"><a class="btn hero-btn" href="#/cameras">${icon("camera", 18)}الكاميرات</a>${isAdmin() ? `<a class="btn hero-btn" href="#/staff">${icon("fingerprint", 18)}موظفو البصمة</a>` : ""}</div>
+    </section>
+
+    <div class="sec-title">${icon("camera", 20)}<h2>الكاميرات</h2></div>
+    <section class="kpis">
+      ${kpi("camera", "إجمالي الكاميرات", total, "primary")}
+      ${kpi("server", "عدد الراكات الفرعية", rackCount)}
+      ${kpi("network", "كاميرات لها عنوان IP", withIp)}
+      ${kpi("check", "شغّالة", by("شغال"), "ok")}
+      ${kpi("alert", "عاطلة", by("عاطل"), by("عاطل") ? "bad" : "")}
+      ${kpi("history", "تحتاج مراجعة", review, "warn", 'role="button" tabindex="0" data-action="go-review"')}
+    </section>
+    <section class="grid2">
+      <div class="card"><h3 class="card-title">حالة الكاميرات</h3>
+        <div class="donut-wrap">${donut(STATUSES.map((s) => ({ v: by(s), color: COL[s] })), total, "كاميرا")}
+          <div class="legend col">${STATUSES.map((s) => `<span><i class="dot" style="background:${COL[s]}"></i>${s}<b>${by(s)}</b></span>`).join("")}</div></div></div>
+      <div class="card"><h3 class="card-title">الطوابق والمجموعات</h3>
+        <div class="floor-grid">${[...groups.entries()].map(([g, racks]) => `<div class="floor"><strong>${esc(GROUP_LABEL[g] || g || "بدون مجموعة")}</strong><span class="floor-n">${[...racks.values()].reduce((a, b) => a + b, 0)}</span><small>${racks.size} راك · كاميرا</small></div>`).join("")}</div></div>
     </section>
     <section class="card">
-      <h2 class="card-title">توزيع الحالات</h2>
-      <div class="stackbar" role="img" aria-label="توزيع الحالات">
-        ${STATUSES.map((s) => `<span class="${STATUS_CLASS[s]}" style="width:${pct(by(s))}%" title="${s}: ${by(s)}"></span>`).join("")}
-      </div>
-      <div class="legend">${STATUSES.map((s) => `<span><i class="dot ${STATUS_CLASS[s]}"></i>${s} <b>${by(s)}</b></span>`).join("")}</div>
-    </section>
-    <section class="card">
-      <h2 class="card-title">عدد الكاميرات حسب الراك الفرعي <small class="muted">اضغط على أي راك لعرض كاميراته</small></h2>
-      ${[...groups.entries()].map(([g, racks]) => {
+      <h3 class="card-title">عدد الكاميرات حسب الراك الفرعي <small class="muted">اضغط على أي راك لعرض كاميراته</small></h3>
+      <div class="groups">${[...groups.entries()].map(([g, racks]) => {
         const sum = [...racks.values()].reduce((a, b) => a + b, 0);
         return `<div class="group"><div class="group-head"><strong>${esc(GROUP_LABEL[g] || g || "بدون مجموعة")}</strong><span class="chip">${racks.size} راك · ${sum} كاميرا</span></div>
           ${[...racks.entries()].map(([r, n]) =>
             `<button class="bar-row" data-action="go-rack" data-rack="${esc(r)}" data-floor="${esc(g)}">
               <span class="bar-name" dir="auto">${esc(r)}</span>
               <span class="bar-track"><span class="bar-fill" style="width:${(n / max) * 100}%"></span></span>
-              <span class="bar-num">${n}</span></button>`).join("")}
-        </div>`;
-      }).join("") || `<p class="muted">لا توجد بيانات بعد.</p>`}
-    </section>`;
+              <span class="bar-num">${n}</span></button>`).join("")}</div>`;
+      }).join("") || `<p class="muted">لا توجد بيانات بعد.</p>`}</div>
+    </section>
+    ${isAdmin() ? `<div class="sec-title">${icon("fingerprint", 20)}<h2>موظفو البصمة</h2><a class="link" href="#/staff">فتح السجل ←</a></div><div id="dash-staff"><div class="card skeleton">جارٍ تحميل بيانات الموظفين…</div></div>` : ""}`;
+  if (isAdmin()) loadDashStaff();
+}
+
+async function loadDashStaff() {
+  try {
+    const rows = await Staff.all();
+    if (state.view !== "dashboard" || !$("#dash-staff")) return;
+    const act = rows.filter((x) => x.status === "فعّال"), avail = rows.filter((x) => x.status === "معرّف متاح");
+    const used = new Set(act.map((x) => x.fp_id));
+    const free = avail.filter((x) => x.fp_id != null && !used.has(x.fp_id)).map((x) => x.fp_id).sort((a, b) => a - b);
+    const isNew = rows.filter((x) => x.is_new).length, rv = rows.filter((x) => x.needs_review).length;
+    const noPhone = act.filter((x) => !x.phone).length;
+    $("#dash-staff").innerHTML = `
+      <section class="kpis">
+        ${kpi("users", "موظفون فعّالون", act.length, "primary")}
+        ${kpi("check", "معرّفات متاحة", avail.length, "ok")}
+        ${kpi("fingerprint", "أول معرّف متاح", free[0] ?? "—")}
+        ${kpi("history", "أُدخلوا حديثاً", isNew, "info")}
+        ${kpi("alert", "بلا رقم هاتف", noPhone, noPhone ? "warn" : "")}
+        ${kpi("history", "تحتاج مراجعة", rv, rv ? "warn" : "")}
+      </section>
+      <section class="grid2">
+        <div class="card"><h3 class="card-title">المعرّفات</h3>
+          <div class="donut-wrap">${donut([{ v: act.length, color: "#2563c4" }, { v: avail.length, color: "#1f8a5b" }], rows.length, "معرّف")}
+            <div class="legend col"><span><i class="dot" style="background:#2563c4"></i>فعّال<b>${act.length}</b></span><span><i class="dot" style="background:#1f8a5b"></i>متاح<b>${avail.length}</b></span></div></div></div>
+        <div class="card"><h3 class="card-title">العناوين الوظيفية</h3>${barList(topCounts(act, "job_title"))}</div>
+      </section>
+      <section class="grid2">
+        <div class="card"><h3 class="card-title">الموظفون حسب القسم</h3>${barList(topCounts(act, "department", 10))}</div>
+        <div class="card"><h3 class="card-title">أوقات الدوام</h3>${barList(topCounts(act, "shift", 10))}</div>
+      </section>`;
+  } catch (e) {
+    console.error(e);
+    if ($("#dash-staff")) $("#dash-staff").innerHTML = `<div class="card muted">تعذّر تحميل بيانات الموظفين.</div>`;
+  }
 }
 
 /* ============================ الكاميرات ============================ */
