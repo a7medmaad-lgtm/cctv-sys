@@ -22,6 +22,7 @@ const P = {
   shield: '<path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   filter: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  fingerprint: '<path d="M12 11v3c0 2.5-.4 4.5-1.2 6.5M8 14c0 2.2-.3 4-.9 5.5M16 12.5c0 2.8-.4 5-1.3 7M5 11a7 7 0 0 1 14 0v1M8 10.5a4 4 0 0 1 8 0"/>',
 };
 
 export function icon(name, size = 20) {

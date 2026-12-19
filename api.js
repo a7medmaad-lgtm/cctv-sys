@@ -64,3 +64,32 @@ export const Cameras = {
       .eq("camera_id", id).order("at", { ascending: false }).limit(30));
   },
 };
+
+const SCOLS = "id,sort_index,fp_id,seq_no,name_ar,name_en,start_date,start_date_raw,shift,department,status,is_new,notes,source_row,needs_review,review_reason,created_at,updated_at";
+
+// موظفو البصمة (صلاحية المدير فقط في قاعدة البيانات)
+export const Staff = {
+  async all() {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const data = check(await sb.from("fingerprint_staff").select(SCOLS)
+        .order("sort_index").range(from, from + 999));
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  },
+  async create(row) { return check(await sb.from("fingerprint_staff").insert(row).select(SCOLS).single()); },
+  async update(id, patch) { return check(await sb.from("fingerprint_staff").update(patch).eq("id", id).select(SCOLS).single()); },
+  async remove(id) { check(await sb.from("fingerprint_staff").delete().eq("id", id)); },
+  async insertMany(rows) {
+    for (let i = 0; i < rows.length; i += 100) check(await sb.from("fingerprint_staff").insert(rows.slice(i, i + 100)));
+  },
+  async upsertMany(rows) {
+    for (let i = 0; i < rows.length; i += 100) check(await sb.from("fingerprint_staff").upsert(rows.slice(i, i + 100), { onConflict: "id" }));
+  },
+  async history(id) {
+    return check(await sb.from("staff_audit_log").select("id,action,old_data,new_data,user_email,at")
+      .eq("staff_id", id).order("at", { ascending: false }).limit(30));
+  },
+};

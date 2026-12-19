@@ -102,7 +102,8 @@ button.stat { cursor: pointer; } button.stat:hover { border-color: var(--blue-60
 .group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .bar-row { display: grid; grid-template-columns: 110px 1fr 44px; align-items: center; gap: 12px; width: 100%; padding: 5px 8px; border: 0; background: transparent; border-radius: 8px; cursor: pointer; text-align: start; }
 .bar-row:hover { background: var(--blue-50); }
-.bar-name { font-weight: 600; } .bar-num { font-weight: 700; text-align: end; }
+.bar-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.bar-row.wide { grid-template-columns: 210px 1fr 40px; } .bar-num { font-weight: 700; text-align: end; }
 .bar-track { height: 12px; border-radius: 999px; background: var(--blue-50); overflow: hidden; }
 .bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--blue-600), #5b93e0); border-radius: 999px; min-width: 4px; }
 
@@ -179,6 +180,7 @@ button.stat { cursor: pointer; } button.stat:hover { border-color: var(--blue-60
   .form-grid, .kv-grid { grid-template-columns: 1fr; }
   .import-stats { grid-template-columns: 1fr 1fr; }
   .bar-row { grid-template-columns: 84px 1fr 36px; gap: 8px; }
+  .bar-row.wide { grid-template-columns: 120px 1fr 32px; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stat { padding: 12px; gap: 10px; } .stat-ic { width: 42px; height: 42px; } .stat-val { font-size: 22px; } .stat-label { font-size: 13px; }
 

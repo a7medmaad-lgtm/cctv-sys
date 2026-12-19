@@ -1,6 +1,7 @@
 import { icon } from "./icons.js";
 import { isConfigured, Auth, Profiles, Cameras } from "./api.js";
 import { STATUSES, IPV4, exportCameras, parseImportFile } from "./excel.js";
+import { renderStaffView, resetStaff } from "./staff.js";
 
 /* ============================ أدوات عامة ============================ */
 const $ = (s, r = document) => r.querySelector(s);
@@ -68,6 +69,7 @@ function renderSetupNeeded() {
 
 function renderLogin(msg = "") {
   state.user = null; state.profile = null;
+  resetStaff();
   app().innerHTML = `<div class="auth-wrap"><form class="auth-card" id="login-form" autocomplete="on">
     <div class="brand-mark">${icon("camera", 32)}</div>
     <h1>نظام إدارة كاميرات المراقبة</h1>
@@ -93,7 +95,7 @@ async function loadApp(user) {
 
 function renderShell() {
   const nav = [["dashboard", "لوحة التحكم", "dashboard"], ["cameras", "الكاميرات", "camera"]];
-  if (isAdmin()) nav.push(["users", "المستخدمون", "users"]);
+  if (isAdmin()) nav.push(["staff", "موظفو البصمة", "fingerprint"], ["users", "المستخدمون", "users"]);
   const links = (cls) => nav.map(([id, label, ic]) =>
     `<a href="#/${id}" class="${cls}" data-nav="${id}">${icon(ic, 22)}<span>${label}</span></a>`).join("");
   app().innerHTML = `
@@ -124,13 +126,14 @@ function renderShell() {
 function route() {
   if (!state.profile) return;
   let v = location.hash.replace(/^#\//, "") || "dashboard";
-  if (!["dashboard", "cameras", "users"].includes(v) || (v === "users" && !isAdmin())) v = "dashboard";
+  if (!["dashboard", "cameras", "users", "staff"].includes(v) || ((v === "users" || v === "staff") && !isAdmin())) v = "dashboard";
   state.view = v;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === v));
-  const titles = { dashboard: "لوحة التحكم", cameras: "الكاميرات", users: "إدارة المستخدمين" };
+  const titles = { dashboard: "لوحة التحكم", cameras: "الكاميرات", users: "إدارة المستخدمين", staff: "موظفو البصمة" };
   $("#page-title").textContent = titles[v];
   if (v === "dashboard") renderDashboard();
   else if (v === "cameras") renderCameras();
+  else if (v === "staff") renderStaffView();
   else renderUsers();
   window.scrollTo(0, 0);
 }
