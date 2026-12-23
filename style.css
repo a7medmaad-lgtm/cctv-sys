@@ -258,3 +258,17 @@ body { background: radial-gradient(1200px 500px at 100% -10%, #e3edfb 0%, transp
 #ls-body { display: grid; gap: 12px; }
 .sec-note { display: flex; align-items: center; gap: 6px; margin: 0; }
 @media (max-width: 900px) { .tab { flex: 1 1 45%; justify-content: center; } }
+
+/* ===== جداول القوائم: محاذاة موحّدة بين الترويسة والخلايا + تحديد جماعي ===== */
+.lists-tbl { table-layout: auto; }
+.lists-tbl th, .lists-tbl td { text-align: start; direction: rtl; }
+.lists-tbl td.fit { white-space: nowrap; }
+.lists-tbl .ltr { display: inline-block; text-align: start; }
+.lists-tbl td.name { min-width: 180px; }
+.lists-tbl th.sel-col, .lists-tbl td.sel-col { width: 44px; text-align: center; padding-inline: 10px; cursor: pointer; }
+.lists-tbl input[type=checkbox], .chk input { width: 18px; height: 18px; accent-color: var(--blue-600); cursor: pointer; }
+.lists-tbl tbody tr.selected { background: #e7f0fd; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.bulk-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #e7f0fd; border: 1px solid #bcd3f5; color: var(--blue-900); border-radius: 12px; padding: 10px 14px; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.lists-tbl td.fit { width: 1%; }

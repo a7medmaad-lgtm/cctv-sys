@@ -34,7 +34,7 @@ const LISTS = {
 const IGNORED_HEADERS = ["password", "pass", "passwd", "كلمةالمرور", "الباسورد"];
 
 const DEFAULT_TAB = { sys: "doctors", net: "pcs" };
-const ls = { page: "sys", tab: "doctors", data: {}, q: "", f: "", sort: { key: null, dir: 1 }, pg: 1, plan: null };
+const ls = { page: "sys", tab: "doctors", data: {}, q: "", f: "", sort: { key: null, dir: 1 }, pg: 1, plan: null, sel: new Set(), dup: false };
 const cur = () => LISTS[ls.tab];
 const rowsOf = () => ls.data[ls.tab] || [];
 
@@ -65,7 +65,7 @@ async function ensureLoaded(tab) {
 const tabsHtml = () => `<div class="tabs" role="tablist">${Object.entries(LISTS).filter(([, d]) => d.page === ls.page).map(([k, d]) => `<button class="tab ${k === ls.tab ? "active" : ""}" role="tab" data-action="ls-tab" data-tab="${k}">${icon(d.ic, 18)}${d.title}${ls.data[k] ? `<span class="tab-n">${ls.data[k].length}</span>` : ""}</button>`).join("")}</div>`;
 
 export async function renderListsView(page = "sys") {
-  if (ls.page !== page || cur().page !== page) { ls.page = page; ls.tab = DEFAULT_TAB[page]; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.pg = 1; }
+  if (ls.page !== page || cur().page !== page) { ls.page = page; ls.tab = DEFAULT_TAB[page]; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.pg = 1; ls.sel.clear(); ls.dup = false; }
   const view = $("#view");
   view.innerHTML = `${tabsHtml()}<div id="ls-body"><p class="muted">جارٍ التحميل…</p></div>`;
   try { await ensureLoaded(ls.tab); }
@@ -77,6 +77,7 @@ export async function renderListsView(page = "sys") {
     <div class="toolbar">
       <label class="search">${icon("search", 18)}<input id="ls-q" type="search" placeholder="بحث في ${esc(d.title)}…" value="${esc(ls.q)}" autocomplete="off"></label>
       ${d.filter ? `<select id="ls-f" aria-label="فلتر"><option value="">${d.filterLabel}</option>${opts.map((o) => `<option value="${esc(o)}" ${o === ls.f ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}
+      <label class="chk"><input type="checkbox" id="ls-dup" ${ls.dup ? "checked" : ""}> المكرر فقط</label>
       <button class="btn ghost" data-action="ls-reset">${icon("x", 16)}مسح</button>
       <span class="spacer"></span>
       <button class="btn" data-action="ls-import">${icon("upload", 18)}استيراد</button>
@@ -91,6 +92,7 @@ export async function renderListsView(page = "sys") {
 function filtered() {
   const d = cur(), needle = ls.q.trim().toLowerCase();
   let list = rowsOf().filter((x) => (!ls.f || x.data[d.filter] === ls.f) && (!needle || d.search.some((k) => String(x.data[k] ?? "").toLowerCase().includes(needle))));
+  if (ls.dup) { const cnt = new Map(); rowsOf().forEach((x) => { const v = String(x.data[d.key] ?? "").trim().toLowerCase(); if (v) cnt.set(v, (cnt.get(v) || 0) + 1); }); list = list.filter((x) => cnt.get(String(x.data[d.key] ?? "").trim().toLowerCase()) > 1); }
   const { key, dir } = ls.sort;
   list = [...list].sort((a, b) => (key ? collator.compare(String(a.data[key] ?? ""), String(b.data[key] ?? "")) * dir : (a.sort_index - b.sort_index)));
   return list;
@@ -99,17 +101,24 @@ function filtered() {
 function refreshTable() {
   const area = $("#ls-table"); if (!area) return;
   const d = cur(), list = filtered(), total = rowsOf().length;
+  const ids = new Set(rowsOf().map((r) => r.id)); [...ls.sel].forEach((x) => { if (!ids.has(x)) ls.sel.delete(x); });
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE)); if (ls.pg > pages) ls.pg = pages;
   const rows = list.slice((ls.pg - 1) * PAGE_SIZE, ls.pg * PAGE_SIZE);
   const vcols = d.cols.filter((c) => !c.hide);
+  const allSel = list.length > 0 && list.every((x) => ls.sel.has(x.id)), someSel = list.some((x) => ls.sel.has(x.id));
   const th = (c) => `<th class="sortable ${ls.sort.key === c.k ? "sorted" : ""}" data-action="ls-sort" data-key="${c.k}">${c.l}<span class="arrow">${ls.sort.key === c.k ? (ls.sort.dir > 0 ? "▲" : "▼") : ""}</span></th>`;
   const cell = (c, v) => !v ? '<span class="muted">—</span>' : c.badge ? `<span class="badge ${["active", "منصوب", "مستخدم"].includes(String(v).toLowerCase()) ? "s-ok" : String(v) === "متاح" ? "s-unk" : "s-off"}">${esc(v)}</span>` : c.ltr ? `<span class="ltr">${esc(v)}</span>` : `<bdi>${esc(v)}</bdi>`;
-  area.innerHTML = `<div class="result-info"><b>${list.length}</b> سجل${list.length !== total ? ` من أصل ${total}` : ""}</div>
-    ${rows.length ? `<div class="table-wrap"><table class="tbl"><thead><tr>${vcols.map(th).join("")}<th class="actions-col">إجراءات</th></tr></thead>
-      <tbody>${rows.map((x) => `<tr data-action="ls-edit" data-id="${x.id}">${vcols.map((c) => `<td data-label="${esc(c.l)}" ${c.main ? 'class="name"' : ""} dir="auto">${cell(c, x.data[c.k])}</td>`).join("")}
+  const bar = ls.sel.size ? `<div class="bulk-bar"><b>${ls.sel.size}</b> محدد
+      ${!allSel && list.length > ls.sel.size ? `<button class="btn small" data-action="ls-selall" data-on="1">تحديد كل النتائج (${list.length})</button>` : ""}
+      <span class="spacer"></span><button class="btn danger" data-action="ls-delsel">${icon("trash", 18)}حذف المحدد</button><button class="btn" data-action="ls-selclear">إلغاء التحديد</button></div>` : "";
+  const dupTip = ls.dup && list.length ? `<div class="bulk-bar"><span>هذه السجلات تتكرر قيمة «${esc(d.cols.find((c) => c.k === d.key).l)}» فيها.</span><button class="btn" data-action="ls-seldup">${icon("check", 18)}تحديد النسخ المكررة فقط (إبقاء الأولى من كل مجموعة)</button></div>` : "";
+  area.innerHTML = `<div class="result-info"><b>${list.length}</b> سجل${list.length !== total ? ` من أصل ${total}` : ""}${ls.dup ? " (مكرر)" : ""}</div>${dupTip}${bar}
+    ${rows.length ? `<div class="table-wrap"><table class="tbl lists-tbl"><thead><tr><th class="sel-col"><input type="checkbox" data-action="ls-selall" data-on="${allSel ? 0 : 1}" ${allSel ? "checked" : ""} ${someSel && !allSel ? 'data-partial="1"' : ""} aria-label="تحديد الكل"></th>${vcols.map(th).join("")}<th class="actions-col">إجراءات</th></tr></thead>
+      <tbody>${rows.map((x) => `<tr data-action="ls-edit" data-id="${x.id}" class="${ls.sel.has(x.id) ? "selected" : ""}"><td class="sel-col" data-action="ls-selcell" data-id="${x.id}"><input type="checkbox" data-action="ls-sel" data-id="${x.id}" ${ls.sel.has(x.id) ? "checked" : ""} aria-label="تحديد"></td>${vcols.map((c) => `<td data-label="${esc(c.l)}" class="${c.main ? "name" : ""} ${c.ltr ? "fit" : ""}">${cell(c, x.data[c.k])}</td>`).join("")}
         <td data-label="إجراءات" class="actions-col"><button class="icon-btn" data-action="ls-edit" data-id="${x.id}" title="تعديل">${icon("edit", 18)}</button><button class="icon-btn danger" data-action="ls-del" data-id="${x.id}" title="حذف">${icon("trash", 18)}</button></td></tr>`).join("")}</tbody></table></div>
       ${pages > 1 ? `<div class="pager"><button class="btn" data-action="ls-page" data-p="${ls.pg - 1}" ${ls.pg <= 1 ? "disabled" : ""}>السابق</button><span>صفحة ${ls.pg} من ${pages}</span><button class="btn" data-action="ls-page" data-p="${ls.pg + 1}" ${ls.pg >= pages ? "disabled" : ""}>التالي</button></div>` : ""}`
       : `<div class="empty">${icon("search", 40)}<p>لا توجد سجلات${total ? " مطابقة" : " بعد"}.</p></div>`}`;
+  const hc = area.querySelector("th.sel-col input"); if (hc && hc.dataset.partial) hc.indeterminate = true;
 }
 
 function openForm(id) {
@@ -183,9 +192,25 @@ async function readFile(file) {
 /* ---------- الأحداث ---------- */
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-action^='ls-']"); if (!t) return;
+  if (t.tagName === "TR" && e.target.closest("input,button")) return;
   const a = t.dataset.action, id = t.dataset.id;
   switch (a) {
-    case "ls-tab": ls.tab = t.dataset.tab; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.pg = 1; renderListsView(ls.page); break;
+    case "ls-tab": ls.tab = t.dataset.tab; ls.sel.clear(); ls.dup = false; ls.q = ""; ls.f = ""; ls.sort = { key: null, dir: 1 }; ls.pg = 1; renderListsView(ls.page); break;
+    case "ls-sel": if (t.checked) ls.sel.add(id); else ls.sel.delete(id); refreshTable(); return;
+    case "ls-selcell": if (e.target.closest("input")) return; if (ls.sel.has(id)) ls.sel.delete(id); else ls.sel.add(id); refreshTable(); return;
+    case "ls-selall": if (t.dataset.on === "1") filtered().forEach((x) => ls.sel.add(x.id)); else filtered().forEach((x) => ls.sel.delete(x.id)); refreshTable(); return;
+    case "ls-seldup": {
+      const k = cur().key, seen = new Set(); ls.sel.clear();
+      [...filtered()].sort((a, b) => a.sort_index - b.sort_index).forEach((x) => { const v = String(x.data[k] ?? "").trim().toLowerCase(); if (seen.has(v)) ls.sel.add(x.id); else seen.add(v); });
+      refreshTable(); toast(`تم تحديد ${ls.sel.size} نسخة مكررة`); return;
+    }
+    case "ls-selclear": ls.sel.clear(); refreshTable(); break;
+    case "ls-delsel": {
+      const n = ls.sel.size; if (!n) break;
+      openModal(`${head("تأكيد الحذف الجماعي", "trash")}<div class="modal-body"><p>سيتم حذف <b>${n}</b> سجل من «${esc(cur().title)}» نهائياً، ولا يمكن التراجع.</p></div><div class="modal-foot"><button class="btn danger" data-action="ls-delsel-ok">${icon("trash", 18)}حذف ${n} سجل</button><button class="btn" data-action="close">إلغاء</button></div>`);
+      break;
+    }
+    case "ls-delsel-ok": await guard(async () => { const del = [...ls.sel]; await Lists.removeMany(del); const gone = new Set(del); ls.data[ls.tab] = rowsOf().filter((r) => !gone.has(r.id)); ls.sel.clear(); closeModal(); toast(`تم حذف ${del.length} سجل`); renderListsView(ls.page); }, t); break;
     case "ls-edit": openForm(id); break;
     case "ls-add": openForm(); break;
     case "ls-del": {
@@ -197,7 +222,7 @@ document.addEventListener("click", async (e) => {
     case "ls-del-ok": await guard(async () => { await Lists.remove(id); ls.data[ls.tab] = rowsOf().filter((r) => r.id !== id); closeModal(); toast("تم الحذف"); renderListsView(ls.page); }, t); break;
     case "ls-sort": ls.sort = { key: t.dataset.key, dir: ls.sort.key === t.dataset.key ? -ls.sort.dir : 1 }; refreshTable(); break;
     case "ls-page": ls.pg = +t.dataset.p; refreshTable(); break;
-    case "ls-reset": ls.q = ""; ls.f = ""; ls.pg = 1; renderListsView(ls.page); break;
+    case "ls-reset": ls.q = ""; ls.f = ""; ls.dup = false; ls.sel.clear(); ls.pg = 1; renderListsView(ls.page); break;
     case "ls-export": exportXlsx(); break;
     case "ls-import": openImport(); break;
     case "ls-apply": {
@@ -215,7 +240,8 @@ let timer;
 document.addEventListener("input", (e) => { if (e.target.id === "ls-q") { clearTimeout(timer); timer = setTimeout(() => { ls.q = e.target.value; ls.pg = 1; refreshTable(); }, 150); } });
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.id === "ls-f") { ls.f = t.value; ls.pg = 1; refreshTable(); }
+  if (t.id === "ls-dup") { ls.dup = t.checked; ls.pg = 1; refreshTable(); }
+  else if (t.id === "ls-f") { ls.f = t.value; ls.pg = 1; refreshTable(); }
   else if (t.id === "ls-file" && t.files[0]) readFile(t.files[0]);
 });
 document.addEventListener("submit", (e) => { if (e.target.id === "ls-form") { e.preventDefault(); saveForm(e.target); } });

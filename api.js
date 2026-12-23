@@ -109,6 +109,7 @@ export const Lists = {
   async create(row) { return check(await sb.from("hospital_lists").insert(row).select("id,list_key,sort_index,data,updated_at").single()); },
   async update(id, patch) { return check(await sb.from("hospital_lists").update(patch).eq("id", id).select("id,list_key,sort_index,data,updated_at").single()); },
   async remove(id) { check(await sb.from("hospital_lists").delete().eq("id", id)); },
+  async removeMany(ids) { for (let i = 0; i < ids.length; i += 100) check(await sb.from("hospital_lists").delete().in("id", ids.slice(i, i + 100))); },
   async insertMany(rows) { for (let i = 0; i < rows.length; i += 100) check(await sb.from("hospital_lists").insert(rows.slice(i, i + 100))); },
   async upsertMany(rows) { for (let i = 0; i < rows.length; i += 100) check(await sb.from("hospital_lists").upsert(rows.slice(i, i + 100), { onConflict: "id" })); },
 };
